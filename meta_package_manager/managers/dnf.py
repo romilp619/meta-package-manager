@@ -253,10 +253,12 @@ class DNF(PackageManager):
         which is why `installed` above still reports ``%{version}``: changing it
         would rewrite the version string every snapshot carries.
 
+        Limit the available side to the latest candidate per name and
+        architecture. Several versions in a repository then do not produce
+        several rows for the same installed package, while multilib upgrades
+        remain separate.
+
         One format serves both, the summary going unread on the installed pass.
-        That keeps the two outputs the same shape, which is what lets either
-        block stand in for the other when a documented `FORMAT` placeholder
-        leaves the two calls indistinguishable.
 
         ```{code-block} shell-session
 
@@ -268,7 +270,7 @@ class DNF(PackageManager):
 
         ```{code-block} shell-session
 
-        $ dnf --color=never --quiet repoquery --upgrades --qf {format}
+        $ dnf --color=never --quiet repoquery --upgrades --latest-limit=1 --qf {format}
         librepo___MPM___1.21.0-2.fc44___MPM___Repodata downloading library___MPM___aarch64
         openldap___MPM___2.6.14-1.fc44___MPM___LDAP support libraries___MPM___aarch64
         wireless-regdb___MPM___2026.09.03-1.fc44___MPM___Regulatory database for 802.11 wireless networking___MPM___noarch
@@ -287,7 +289,12 @@ class DNF(PackageManager):
             installed_evr[(name, arch)] = evr
 
         output = self.run_cli(
-            "repoquery", "--upgrades", "--qf", query_format, auto_extra_args=True
+            "repoquery",
+            "--upgrades",
+            "--latest-limit=1",
+            "--qf",
+            query_format,
+            auto_extra_args=True,
         )
 
         for line_package in output.splitlines():

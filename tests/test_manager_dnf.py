@@ -341,6 +341,37 @@ def test_outdated_joins_on_name_and_architecture(monkeypatch):
     assert str(package.installed_version) == "1.3.0-1.fc44"
 
 
+@pytest.mark.parametrize("manager_class", (DNF, DNF5, YUM))
+def test_outdated_requests_only_latest_upgrade_per_architecture(
+    manager_class, monkeypatch
+):
+    """Keep distinct architectures, but do not ask for superseded versions."""
+    manager = manager_class()
+    installed = (
+        "example___MPM___1.0-1___MPM___Example___MPM___x86_64\n"
+        "example___MPM___1.0-1___MPM___Example___MPM___i686\n"
+    )
+    latest = (
+        "example___MPM___1.2-1___MPM___Example___MPM___x86_64\n"
+        "example___MPM___1.1-1___MPM___Example___MPM___i686\n"
+    )
+    older = "example___MPM___1.1-1___MPM___Example___MPM___x86_64\n"
+
+    def fake_run_cli(*args, **kwargs) -> str:
+        if "--installed" in args:
+            assert "--latest-limit=1" not in args
+            return installed
+        assert "--upgrades" in args
+        return latest if "--latest-limit=1" in args else older + latest
+
+    monkeypatch.setattr(manager, "run_cli", fake_run_cli)
+
+    assert [
+        (package.id, package.arch, str(package.latest_version))
+        for package in manager.outdated
+    ] == [("example", "x86_64", "1.2-1"), ("example", "i686", "1.1-1")]
+
+
 def test_outdated_keeps_a_candidate_with_no_installed_match(monkeypatch):
     """A pending upgrade is reported even when its installed row is missing.
 
