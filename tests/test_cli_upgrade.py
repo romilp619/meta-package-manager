@@ -561,6 +561,7 @@ def test_failed_upgrade_all_names_its_cause(
     monkeypatch.setattr(ChangingFakeManager, "upgrade", failing_upgrade(detail))
     result = invoke("upgrade", "--all")
     mid = changing_fake_pool.id
+    assert result.exit_code == 1
     assert f"✘ {mid}.upgrade_all ({trail}) " in strip_ansi(result.stderr)
     check_report(
         result.stdout,
@@ -582,7 +583,43 @@ def test_failed_upgrade_all_without_an_outdated_listing_names_its_cause(
     result = invoke("upgrade", "--all")
     mid = changing_fake_pool.id
     stderr = strip_ansi(result.stderr)
+    assert result.exit_code == 1
     assert f"✘ {mid}.upgrade_all (nothing upgraded, no password) " in stderr
+
+
+def test_failed_upgrade_all_exits_nonzero(invoke, changing_fake_pool, monkeypatch):
+    """A manager whose full upgrade fails makes `mpm upgrade --all` exit `1`.
+
+    Named-package upgrades already do this through `exit_on_failures`. A script
+    that checks the status of `--all` must see the same failure, including when
+    the report is serialized. A successful full upgrade still exits `0`.
+    """
+    result = invoke("upgrade", "--all")
+    assert result.exit_code == 0
+
+    monkeypatch.setattr(ChangingFakeManager, "upgrade", failing_upgrade(None))
+    result = invoke("upgrade", "--all")
+    mid = changing_fake_pool.id
+    assert result.exit_code == 1
+    assert f"Could not upgrade: {mid}." in result.stderr
+
+    serialized = invoke("--table-format", "json", "upgrade", "--all")
+    assert serialized.exit_code == 1
+    assert json.loads(serialized.stdout)[mid]["errors"]
+
+
+@pytest.mark.parametrize("flag", ("--zero-exit", "-0"))
+def test_failed_upgrade_all_zero_exit_opt_out(
+    invoke, changing_fake_pool, monkeypatch, flag
+):
+    """-0/--zero-exit keeps the exit code at 0 when a full upgrade fails.
+
+    The critical summary stays as the durable record.
+    """
+    monkeypatch.setattr(ChangingFakeManager, "upgrade", failing_upgrade(None))
+    result = invoke(flag, "upgrade", "--all")
+    assert result.exit_code == 0
+    assert f"Could not upgrade: {changing_fake_pool.id}." in result.stderr
 
 
 class BlockedFakeManager(ChangingFakeManager):

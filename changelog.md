@@ -11,6 +11,7 @@
 - [upkg] Add `upkg`, the package manager of paldo, with `installed`, `install` and `remove` support.
 - [slackpkg,slapt-get] Run `slackpkg` and `slapt-get` one after the other, as both write the package database of Slackware.
 - [soar] Add `outdated`, read from `soar update --check`.
+- **Breaking:** [mpm] Exit `1` when a manager's upgrade command fails during `mpm upgrade --all`, matching `mpm upgrade <packages>`. `-0`/`--zero-exit` keeps the exit at `0`. Addresses [#2269](https://github.com/kdeldycke/meta-package-manager/issues/2269).
 - [mpm] Add `fixed_package_folders` to manager definitions, which runs a defined manager one after the other with the managers whose folders nest with its own.
 - [mpm] Suggest mpm.app at the end of each run on a Mac without it, in a terminal or to an AI agent, unless `--no-suggest-app` is set.
 - [mpm] Raise the `extra-platforms` floor to `15.2.0`, whose `BSD_WITHOUT_DARWIN` and `UNIX_WITHOUT_DARWIN` groups exclude iOS as well as macOS.

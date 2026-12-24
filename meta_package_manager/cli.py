@@ -66,8 +66,9 @@ An enum shown in a message renders as its bare member name, so it defines
 ```{important}
 Three exit contracts. The action commands (`install`, `remove`,
 `upgrade <packages>`, `restore`) collect per-package failures and exit `1` on a
-`critical:` summary, through {func}`exit_on_failures`. The maintenance commands
-(`sync`, `cleanup`, `upgrade --all`) are best-effort: a failed manager gets a
+`critical:` summary, through {func}`exit_on_failures`. `upgrade --all` does the
+same when a manager's upgrade command fails. The remaining maintenance commands
+(`sync`, `cleanup`) are best-effort: a failed manager gets a
 `✘` and the exit stays `0`. `doctor` reads health from the exit code of each
 diagnostic command, relays the native report verbatim to `<stdout>`, and exits
 `1` when a manager reports problems. `-0`/`--zero-exit` opts out of both gates.
@@ -699,8 +700,9 @@ def _debug_rerun_command(ctx: Context, restrict_to: Iterable[str] | None = None)
         ("Replay that manifest on another machine", "mpm restore packages.toml"),
     ],
 )
-# Honored by exit_on_failures(): the action commands' per-package failures then
-# report without gating automation on a non-zero exit code.
+# Honored by exit_on_failures(): the action commands' per-package failures, and
+# a manager that failed `upgrade --all`, then report without gating automation
+# on a non-zero exit code.
 @zero_exit_option
 @option_group(
     "Package manager selection",
@@ -1442,12 +1444,12 @@ def fail_unless_zero_exit(ctx: Context, message: str) -> None:
 
     `-0`/`--zero-exit` opts out of the exit.
 
-    The shared failure gate of the action commands ({func}`exit_on_failures`)
-    and `doctor`: the summary always prints, following the linter convention
-    where findings gate automation, and `-0` keeps the exit code at `0` with
-    the printed summary staying the durable record. Usage and configuration
-    errors are unaffected: they exit `2` regardless, as genuine execution
-    failures.
+    The shared failure gate of the action commands ({func}`exit_on_failures`),
+    `upgrade --all` and `doctor`: the summary always prints, following the
+    linter convention where findings gate automation, and `-0` keeps the exit
+    code at `0` with the printed summary staying the durable record. Usage and
+    configuration errors are unaffected: they exit `2` regardless, as genuine
+    execution failures.
     """
     logging.critical(message)
     if not ctx.meta.get(ZERO_EXIT):
@@ -1455,12 +1457,13 @@ def fail_unless_zero_exit(ctx: Context, message: str) -> None:
 
 
 def exit_on_failures(ctx: Context, verb: str, failures: Iterable[object]) -> None:
-    """Report the per-package `failures` collected this run and exit non-zero.
+    """Report the `failures` collected this run and exit non-zero.
 
     A no-op when `failures` is empty. Otherwise routes the deduplicated, sorted
     ``Could not {verb}: ...`` summary through {func}`fail_unless_zero_exit`.
     Shared by every action command (`install`, `remove`, `upgrade <packages>`,
-    `restore`).
+    `restore`) and by `upgrade --all`, whose failures are the managers whose
+    upgrade command failed.
     """
     items = sorted({str(failure) for failure in failures})
     if not items:

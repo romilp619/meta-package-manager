@@ -831,7 +831,7 @@ def upgrade(ctx, all, packages_specs):
 
         # Full upgrade is independent per manager, so fan out concurrently with a
         # ✓/✘ trail and a success-count finisher (see collect_from_managers).
-        collect_from_managers(
+        results = collect_from_managers(
             "Upgrading",
             "Upgraded",
             managers,
@@ -840,6 +840,20 @@ def upgrade(ctx, all, packages_specs):
             operation=Operations.upgrade_all.name,
         )
         report.show(ctx)
+        # A manager whose upgrade command failed is a `✘` on the trail. Named
+        # package upgrades already exit through `exit_on_failures`; a full
+        # upgrade now does the same, so a script reading the status does not
+        # take the run for a success. A skip (host block, cooldown) is no
+        # failure and stays out of the list.
+        exit_on_failures(
+            ctx,
+            "upgrade",
+            (
+                manager_id
+                for manager_id, data in results
+                if manager_id and data.get("errors")
+            ),
+        )
         ctx.exit()
 
     _dispatch_sourced_operation(
